@@ -1,0 +1,19 @@
+{
+  "name": "mrscraper-demo",
+  "version": "1.0.0",
+  "description": "CLI to test the MrScraper API",
+  "main": "index.js",
+  "bin": {
+    "mrscraper": "./index.js"
+  },
+  "scripts": {
+    "start": "node index.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "commander": "^14.0.3",
+    "dotenv": "^17.3.1"
+  }
+}

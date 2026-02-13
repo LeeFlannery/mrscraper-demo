@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install:*)",
+      "WebFetch(domain:docs.mrscraper.com)",
+      "Bash(npm init:*)",
+      "Bash(node index.js:*)",
+      "Bash(chmod:*)",
+      "Bash(npm link:*)",
+      "Bash(mrscraper --help:*)",
+      "Bash(git init:*)",
+      "Bash(git checkout:*)"
+    ]
+  }
+}
