@@ -1,15 +1,60 @@
-#!/usr/bin/env node
+#!/usr/bin/env npx tsx
 
-const { program } = require("commander");
-const { writeFileSync, mkdirSync, existsSync } = require("fs");
-const path = require("path");
-const dotenv = require("dotenv");
+import { program } from "commander";
+import { writeFileSync, mkdirSync, existsSync } from "fs";
+import path from "path";
+import dotenv from "dotenv";
 
 dotenv.config();
 
 const BASE_URL = "https://api.app.mrscraper.com";
 
-function getToken() {
+interface ApiResponse {
+  message?: string;
+  data?: unknown;
+  meta?: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPage: number;
+  };
+  [key: string]: unknown;
+}
+
+interface ScraperResult {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  userId: string;
+  scraperId: string;
+  type: string;
+  url: string;
+  status: string;
+  error: string | null;
+  tokenUsage: number;
+  runtime: number;
+  data: unknown;
+  htmlPath: string;
+  recordingPath: string;
+  screenshotPath: string;
+  dataPath: string;
+}
+
+interface AccountData {
+  id: string;
+  tokenLimit: number;
+  tokenUsage: number;
+  stripeStatus: string;
+  rateLimit: number | null;
+  rateTtl: number | null;
+  user: {
+    name: string;
+    email: string;
+  };
+}
+
+function getToken(): string {
   const token = process.env.MRSCRAPER_API_TOKEN;
   if (!token) {
     console.error("Error: MRSCRAPER_API_TOKEN not set. Copy .env.example to .env and add your token.");
@@ -18,10 +63,10 @@ function getToken() {
   return token;
 }
 
-async function api(method, path, body) {
+async function api(method: string, urlPath: string, body?: Record<string, unknown>): Promise<ApiResponse> {
   const token = getToken();
-  const url = `${BASE_URL}${path}`;
-  const options = {
+  const url = `${BASE_URL}${urlPath}`;
+  const options: RequestInit = {
     method,
     headers: {
       "x-api-token": token,
@@ -30,15 +75,30 @@ async function api(method, path, body) {
   };
 
   if (body) {
-    options.headers["Content-Type"] = "application/json";
+    (options.headers as Record<string, string>)["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
   }
 
+  const verbose = program.opts().verbose;
+
+  if (verbose) {
+    console.log(`\n--> ${method} ${url}`);
+    console.log(`    Headers: ${JSON.stringify({ ...(options.headers as Record<string, string>), "x-api-token": "***" }, null, 2)}`);
+    if (body) console.log(`    Body: ${JSON.stringify(body, null, 2)}`);
+  }
+
+  const start = Date.now();
   const res = await fetch(url, options);
-  const data = await res.json();
+  const elapsed = Date.now() - start;
+  const data = await res.json() as ApiResponse;
+
+  if (verbose) {
+    console.log(`\n<-- ${res.status} ${res.statusText} (${elapsed}ms)`);
+    console.log(`    Response: ${JSON.stringify(data, null, 2)}`);
+  }
 
   if (!res.ok) {
-    console.error(`API Error (${res.status}):`, JSON.stringify(data, null, 2));
+    if (!verbose) console.error(`API Error (${res.status}):`, JSON.stringify(data, null, 2));
     process.exit(1);
   }
 
@@ -47,7 +107,7 @@ async function api(method, path, body) {
 
 const OUTPUT_DIR = path.join(process.cwd(), "output");
 
-function saveResult(filename, data) {
+function saveResult(filename: string, data: unknown): void {
   if (!existsSync(OUTPUT_DIR)) mkdirSync(OUTPUT_DIR, { recursive: true });
   const filePath = path.join(OUTPUT_DIR, filename);
   writeFileSync(filePath, JSON.stringify(data, null, 2));
@@ -57,7 +117,8 @@ function saveResult(filename, data) {
 program
   .name("mrscraper")
   .description("CLI to test the MrScraper API")
-  .version("1.0.0");
+  .version("1.0.0")
+  .option("-v, --verbose", "Show full request and response details");
 
 // Verify token / account info
 program
@@ -65,12 +126,13 @@ program
   .description("Verify your API token and show account info")
   .action(async () => {
     const data = await api("GET", "/api/v1/subscription-accounts");
+    const account = data.data as AccountData;
     console.log("\nAccount Info:");
-    console.log(`  Name:         ${data.data.user.name}`);
-    console.log(`  Email:        ${data.data.user.email}`);
-    console.log(`  Token Usage:  ${data.data.tokenUsage} / ${data.data.tokenLimit}`);
-    console.log(`  Plan Status:  ${data.data.stripeStatus}`);
-    console.log(`  Rate Limit:   ${data.data.rateLimit} req / ${data.data.rateTtl}s`);
+    console.log(`  Name:         ${account.user.name}`);
+    console.log(`  Email:        ${account.user.email}`);
+    console.log(`  Token Usage:  ${account.tokenUsage} / ${account.tokenLimit}`);
+    console.log(`  Plan Status:  ${account.stripeStatus}`);
+    console.log(`  Rate Limit:   ${account.rateLimit} req / ${account.rateTtl}s`);
     console.log();
   });
 
@@ -83,8 +145,8 @@ program
   .option("-a, --agent <type>", "AI agent type: general, map, or listing", "general")
   .option("-p, --proxy <country>", "Proxy country code (e.g. US, GB)")
   .option("-o, --output <file>", "Output filename (saved in ./output/)")
-  .action(async (opts) => {
-    const body = {
+  .action(async (opts: { url: string; message: string; agent: string; proxy?: string; output?: string }) => {
+    const body: Record<string, unknown> = {
       url: opts.url,
       message: opts.message,
       agent: opts.agent,
@@ -95,7 +157,7 @@ program
     console.log(`Instruction: "${opts.message}"`);
     console.log(`Agent: ${opts.agent}\n`);
 
-    const data = await api("POST", "/api/v1/scrapers-ai", body);
+    const data = await api("POST", "/api/v1/scrapers-ai", body) as unknown as ScraperResult;
 
     console.log("Scraper created!");
     console.log(`  Result ID:   ${data.id}`);
@@ -128,8 +190,11 @@ program
   .option("--include <pattern>", "Regex pattern to include URLs (map agent)")
   .option("--exclude <pattern>", "Regex pattern to exclude URLs (map agent)")
   .option("-o, --output <file>", "Output filename (saved in ./output/)")
-  .action(async (opts) => {
-    const body = {
+  .action(async (opts: {
+    scraperId: string; url: string; maxDepth?: number; maxPages?: number;
+    limit?: number; include?: string; exclude?: string; output?: string;
+  }) => {
+    const body: Record<string, unknown> = {
       scraperId: opts.scraperId,
       url: opts.url,
     };
@@ -140,7 +205,7 @@ program
     if (opts.exclude) body.excludePatterns = opts.exclude;
 
     console.log(`\nRerunning scraper ${opts.scraperId}...`);
-    const data = await api("POST", "/api/v1/scrapers-ai-rerun", body);
+    const data = await api("POST", "/api/v1/scrapers-ai-rerun", body) as unknown as ScraperResult;
 
     console.log("Rerun complete!");
     console.log(`  Result ID:   ${data.id}`);
@@ -167,10 +232,10 @@ program
   .option("--sort <field>", "Sort field", "updatedAt")
   .option("--order <dir>", "Sort order: ASC or DESC", "DESC")
   .option("-q, --search <query>", "Search query")
-  .action(async (opts) => {
+  .action(async (opts: { page: number; size: number; sort: string; order: string; search?: string }) => {
     const params = new URLSearchParams({
-      page: opts.page,
-      pageSize: opts.size,
+      page: String(opts.page),
+      pageSize: String(opts.size),
       sortField: opts.sort,
       sortOrder: opts.order,
     });
@@ -178,14 +243,15 @@ program
 
     const data = await api("GET", `/api/v1/results?${params}`);
 
-    console.log(`\nResults (page ${data.meta.page}/${data.meta.totalPage}, total: ${data.meta.total}):\n`);
+    console.log(`\nResults (page ${data.meta!.page}/${data.meta!.totalPage}, total: ${data.meta!.total}):\n`);
 
-    if (data.data.length === 0) {
+    const results = data.data as ScraperResult[];
+    if (results.length === 0) {
       console.log("  No results found.\n");
       return;
     }
 
-    for (const r of data.data) {
+    for (const r of results) {
       console.log(`  [${r.status}] ${r.id}`);
       console.log(`    Type: ${r.type} | URL: ${r.url}`);
       console.log(`    Tokens: ${r.tokenUsage} | Created: ${r.createdAt}`);
@@ -198,9 +264,10 @@ program
   .command("result <id>")
   .description("Get detailed result by ID")
   .option("-o, --output <file>", "Output filename (saved in ./output/)")
-  .action(async (id, opts) => {
+  .action(async (id: string, opts: { output?: string }) => {
     const data = await api("GET", `/api/v1/results/${encodeURIComponent(id)}`);
-    const r = Array.isArray(data.data) ? data.data[0] : data.data;
+    const results = data.data as ScraperResult[];
+    const r = Array.isArray(results) ? results[0] : results;
 
     console.log(`\nResult: ${r.id}`);
     console.log(`  Status:      ${r.status}`);

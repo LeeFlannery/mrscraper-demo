@@ -1,0 +1,146 @@
+{
+  "info": {
+    "name": "MrScraper API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://api.app.mrscraper.com"
+    },
+    {
+      "key": "apiToken",
+      "value": "xx"
+    },
+    {
+      "key": "scraperId",
+      "value": ""
+    },
+    {
+      "key": "resultId",
+      "value": ""
+    }
+  ],
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      { "key": "key", "value": "x-api-token" },
+      { "key": "value", "value": "{{apiToken}}" },
+      { "key": "in", "value": "header" }
+    ]
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Verify Token (whoami)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/subscription-accounts"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Scrapers",
+      "item": [
+        {
+          "name": "Create AI Scraper",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.scraperId) pm.collectionVariables.set('scraperId', res.scraperId);",
+                  "if (res.id) pm.collectionVariables.set('resultId', res.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/scrapers-ai",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://news.ycombinator.com/\",\n  \"message\": \"give me the most commented on posts in the last 48 hours\",\n  \"agent\": \"general\",\n  \"proxyCountry\": \"US\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Rerun AI Scraper",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.id) pm.collectionVariables.set('resultId', res.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/scrapers-ai-rerun",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scraperId\": \"{{scraperId}}\",\n  \"url\": \"https://news.ycombinator.com/\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Bulk Rerun AI Scraper",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/scrapers-ai-rerun-bulk",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scraperId\": \"{{scraperId}}\",\n  \"urls\": [\n    \"https://news.ycombinator.com/\",\n    \"https://news.ycombinator.com/newest\"\n  ]\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Results",
+      "item": [
+        {
+          "name": "List All Results",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/results?sortField=updatedAt&sortOrder=DESC&pageSize=10&page=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "results"],
+              "query": [
+                { "key": "sortField", "value": "updatedAt" },
+                { "key": "sortOrder", "value": "DESC" },
+                { "key": "pageSize", "value": "10" },
+                { "key": "page", "value": "1" },
+                { "key": "search", "value": "", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Result Detail",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/results/{{resultId}}"
+          }
+        }
+      ]
+    }
+  ]
+}

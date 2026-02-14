@@ -21,6 +21,7 @@ A [Postman collection](#postman) is also included for testing via GUI.
 ```bash
 git clone <this-repo> && cd mrscraper-demo
 npm install
+npm run build
 cp .env.example .env
 ```
 
@@ -36,7 +37,7 @@ MRSCRAPER_API_TOKEN=atk_your_token_here
 npm link
 ```
 
-This lets you run `mrscraper` from anywhere instead of `node index.js`.
+This lets you run `mrscraper` from anywhere. For development without rebuilding, use `npm run dev`.
 
 ### 4. Verify it works
 
