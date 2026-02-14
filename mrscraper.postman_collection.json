@@ -10,7 +10,7 @@
     },
     {
       "key": "apiToken",
-      "value": "xx"
+      "value": "your_api_token_here"
     },
     {
       "key": "scraperId",
